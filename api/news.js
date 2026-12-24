@@ -26,7 +26,10 @@ export default async function handler(req, res) {
     for (const feed of feeds) {
       try {
         const parsed = await parser.parseURL(feed.url);
-        const topItems = parsed.items.slice(0, 4).map(item => `- ${item.title}`).join('\n');
+        const topItems = parsed.items.slice(0, 5).map(item => {
+          const snippet = item.contentSnippet ? ` | விவரம்: ${item.contentSnippet.slice(0, 150)}` : '';
+          return `- தலைப்பு: ${item.title}${snippet} | லிங்க்: ${item.link}`;
+        }).join('\n');
         rawNews += `\n### ${feed.category}\n${topItems}\n`;
       } catch (e) {
         console.error(`Failed feed ${feed.category}:`, e.message);
@@ -37,11 +40,27 @@ export default async function handler(req, res) {
       return res.status(429).json({ error: 'Google News தற்காலிகமாகத் தடுத்துள்ளது. சில நிமிடங்கள் கழித்து மீண்டும் முயற்சிக்கவும்.' });
     }
 
-    const prompt = `கீழே உள்ள கடந்த 24 மணி நேரச் செய்தித் தலைப்புகளைப் படித்து, தமிழில் மிகவும் எளிமையான, குறுகிய புல்லட் பாயிண்ட்களில் தொகுத்துத் தா. 
+    const prompt = `கீழே உள்ள கடந்த 24 மணி நேரச் செய்திகளைப் படித்து, மொபைலில் படிப்பதற்கு ஏற்றவாறு தமிழில் தெளிவாகவும் விரிவாகவும் தொகுத்துத் தா. 
+வெறும் தலைப்புகளாக (hints) மட்டும் கொடுக்காமல், ஒவ்வொரு செய்திக்கும்:
+- தெளிவான தமிழ்த் தலைப்பு (title)
+- 2 முதல் 3 வரிகளில் முழுமையான சாராம்சம் (summary)
+- இதனால் ஏற்படும் முக்கியத்துவம்/தாக்கம் (impact)
+- அந்தச் செய்தியின் அசல் லிங்க் (link) — கீழே கொடுக்கப்பட்டுள்ளதை அப்படியே வை.
+
 கண்டிப்பாக இந்த JSON வடிவில் மட்டுமே பதில் கொடு:
 {
   "sections": [
-    { "category": "தலைப்பு (தமிழில்)", "points": ["சுருக்கமான பாயிண்ட் 1", "சுருக்கமான பாயிண்ட் 2"] }
+    {
+      "category": "பிரிவின் பெயர் (தமிழில்)",
+      "items": [
+        {
+          "title": "செய்தியின் தலைப்பு",
+          "summary": "2-3 வரிகளில் விரிவான செய்திச் சுருக்கம்.",
+          "impact": "ஏன் இது முக்கியம் என்பதை ஒரு வரியில்.",
+          "link": "அசல் URL"
+        }
+      ]
+    }
   ]
 }
 
