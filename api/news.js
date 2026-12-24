@@ -55,7 +55,7 @@ ${rawNews}`;
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'llama-3.1-8b-instant',
+        model: 'openai/gpt-oss-120b',
         messages: [{ role: 'user', content: prompt }],
         response_format: { type: 'json_object' },
       }),
@@ -68,7 +68,6 @@ ${rawNews}`;
 
     const parsedContent = JSON.parse(aiData.choices[0].message.content);
     
-    // 10 நிமிடத்திற்குச் செய்திகளைச் சேமித்து வைக்க (அடிக்கடி 429 வராமல் இருக்க)
     res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate');
     
     return res.status(200).json({
