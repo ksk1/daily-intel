@@ -1,6 +1,11 @@
 import Parser from 'rss-parser';
 
-const parser = new Parser();
+const parser = new Parser({
+  headers: {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'Accept': 'application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8'
+  }
+});
 
 export default async function handler(req, res) {
   try {
@@ -19,9 +24,17 @@ export default async function handler(req, res) {
 
     let rawNews = '';
     for (const feed of feeds) {
-      const parsed = await parser.parseURL(feed.url);
-      const topItems = parsed.items.slice(0, 4).map(item => `- ${item.title}`).join('\n');
-      rawNews += `\n### ${feed.category}\n${topItems}\n`;
+      try {
+        const parsed = await parser.parseURL(feed.url);
+        const topItems = parsed.items.slice(0, 4).map(item => `- ${item.title}`).join('\n');
+        rawNews += `\n### ${feed.category}\n${topItems}\n`;
+      } catch (e) {
+        console.error(`Failed feed ${feed.category}:`, e.message);
+      }
+    }
+
+    if (!rawNews.trim()) {
+      return res.status(429).json({ error: 'Google News தற்காலிகமாகத் தடுத்துள்ளது. சில நிமிடங்கள் கழித்து மீண்டும் முயற்சிக்கவும்.' });
     }
 
     const prompt = `கீழே உள்ள கடந்த 24 மணி நேரச் செய்தித் தலைப்புகளைப் படித்து, தமிழில் மிகவும் எளிமையான, குறுகிய புல்லட் பாயிண்ட்களில் தொகுத்துத் தா. 
@@ -54,6 +67,10 @@ ${rawNews}`;
     }
 
     const parsedContent = JSON.parse(aiData.choices[0].message.content);
+    
+    // 10 நிமிடத்திற்குச் செய்திகளைச் சேமித்து வைக்க (அடிக்கடி 429 வராமல் இருக்க)
+    res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate');
+    
     return res.status(200).json({
       updatedAt: new Date().toISOString(),
       sections: parsedContent.sections || [],
